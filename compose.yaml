@@ -37,16 +37,19 @@ services:
     restart: unless-stopped
     env_file:
       - stack.env
+    volumes:
+      - cron_logs:/app/cron_logs
     depends_on:
       db:
         condition: service_healthy
     command: >
       sh -c "while true; do
         echo \"[$(date)] Start zadania...\";
-        sh cron.sh;
+        bash cron.sh;
         echo \"[$(date)] Koniec zadania.\";
-        sleep 3600;
+        sleep 86400;
       done"
 
 volumes:
   pgdata:
+  cron_logs:
