@@ -32,6 +32,7 @@ def fetch_gem_data():
         engine.dispose()
 
 
+@st.cache_data(ttl=30)
 def get_last_update_info():
     """Pobiera status z centralnej tabeli logów tylko dla modułu GEM."""
     engine = dbcc.get_engine()
@@ -44,7 +45,7 @@ def get_last_update_info():
         """)
         with engine.connect() as conn:
             result = conn.execute(query).fetchone()
-            return result if result else None
+            return tuple(result) if result else None
     except Exception:
         return None
     finally:
@@ -85,6 +86,7 @@ if st.session_state.get("run_gem"):
             gem_script.main()
             status_area.success("✅ Obliczenia GEM zakończone pomyślnie!")
             st.cache_data.clear()
+            df_gem = fetch_gem_data()
         except Exception as e:
             print(f"\n❌ BŁĄD KRYTYCZNY W STREAMLIT:\n{e}")
             status_area.error(f"Wystąpił błąd podczas uruchamiania: {e}")
@@ -186,16 +188,17 @@ with col_cfg:
         col_btn_save, spacer, col_btn_run = st.columns([2, 4, 3])
 
         with col_btn_save:
-            if st.button("💾 Zapisz zmiany", width='stretch'):
+            if st.button("Zapisz zmiany", width='stretch'):
                 with open(CONFIG_PATH, "w", encoding="utf-8") as f:
                     f.write(updated_config)
                 st.success("Zapisano zmiany!")
 
         with col_btn_run:
-            if st.button("🚀 Uruchom Przeliczanie", width='stretch'):
+            if st.button("Uruchom Przeliczanie", width='stretch'):
                 with open(CONFIG_PATH, "w", encoding="utf-8") as f:
                     f.write(updated_config)
                 st.session_state.run_gem = True
+                st.rerun()
     else:
         st.error(f"Nie znaleziono pliku konfiguracyjnego w ścieżce: {CONFIG_PATH}")
 

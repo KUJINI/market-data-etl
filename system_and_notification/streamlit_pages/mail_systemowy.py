@@ -66,7 +66,7 @@ with col2:
     current_receivers_text = "\n".join(current_config.get("receivers", []))
     new_receivers_text = st.text_area("Maile:", value=current_receivers_text, height=100, label_visibility="collapsed")
 
-if st.button("💾 Zapisz Konfigurację", type="primary", width='stretch'):
+if st.button("Zapisz Konfigurację", type="primary", width='stretch'):
     raw_emails = new_receivers_text.split('\n')
     cleaned_emails = [e.strip() for e in raw_emails if e.strip()]
 

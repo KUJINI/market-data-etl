@@ -36,7 +36,7 @@ with col_cfg1:
             key="cfg_create", label_visibility="collapsed"
         )
 
-        if st.button("💾 Zapisz Config Sygnałów", width='stretch'):
+        if st.button("Zapisz Config Sygnałów", width='stretch'):
             with open(CONFIG_CREATE_PATH, "w", encoding="utf-8") as f:
                 f.write(updated_cfg_create)
             st.success("Zapisano parametry sygnałów!")
@@ -54,7 +54,7 @@ with col_cfg2:
             key="cfg_exec", label_visibility="collapsed"
         )
 
-        if st.button("💾 Zapisz Config Backtestu", width='stretch'):
+        if st.button("Zapisz Config Backtestu", width='stretch'):
             with open(CONFIG_EXECUTE_PATH, "w", encoding="utf-8") as f:
                 f.write(updated_cfg_exec)
             st.success("Zapisano parametry portfela!")
@@ -68,13 +68,13 @@ st.subheader("Sterowanie Silnikiem")
 col_btn1, col_btn2 = st.columns([2, 2])
 
 with col_btn1:
-    if st.button("🔄 1. PRZELICZ SYGNAŁY (BACKTEST)", width='stretch'):
+    if st.button("1. PRZELICZ SYGNAŁY (BACKTEST)", width='stretch'):
         with open(CONFIG_CREATE_PATH, "w", encoding="utf-8") as f:
             f.write(st.session_state.cfg_create)
         st.session_state.run_signals = True
 
 with col_btn2:
-    if st.button("🚀 2. URUCHOM BACKTEST PORTFELA", type="primary", width='stretch'):
+    if st.button("2. URUCHOM BACKTEST PORTFELA", type="primary", width='stretch'):
         with open(CONFIG_EXECUTE_PATH, "w", encoding="utf-8") as f:
             f.write(st.session_state.cfg_exec)
         st.session_state.run_backtest = True
@@ -123,57 +123,58 @@ engine = dbcc.get_engine()
 
 try:
     # 1. ARCHIWUM WYNIKÓW
+    with engine.connect() as conn:
+        df_stats = pd.read_sql(text('SELECT * FROM gem_zestawienie_dni_rebalancu ORDER BY dzien_miesiaca ASC'), conn)
+        df_equity = pd.read_sql(text('SELECT data, wartosc_portfela FROM gem_daily_portfolio_value ORDER BY data ASC'), conn)
+        df_logs = pd.read_sql(text('SELECT * FROM gem_change_logs ORDER BY data_zakupu DESC'), conn)
+        try:
+            df_history = pd.read_sql(text("SELECT * FROM gem_backtest_history ORDER BY data_zapisu DESC"), conn)
+        except Exception:
+            df_history = None
+
+    # 1. ARCHIWUM WYNIKÓW
     st.subheader("Archiwum Wykonanych Backtestów (gem_backtest_history)")
 
-    with engine.connect() as conn:
-        check_stats = conn.execute(text("SELECT COUNT(*) FROM gem_zestawienie_dni_rebalancu")).fetchone()[0]
-
-    if check_stats > 0:
+    if not df_stats.empty:
         if st.button("💾 Zapisz wyniki bieżącego testu w archiwum", type="secondary", width='stretch'):
             if fbg_helper.save_backtest_run_to_history(engine):
                 st.success("Zapisano!")
+                with engine.connect() as conn:
+                    df_history = pd.read_sql(text("SELECT * FROM gem_backtest_history ORDER BY data_zapisu DESC"), conn)
             else:
                 st.error("Błąd zapisu.")
 
-    with engine.connect() as conn:
-        try:
-            df_history = pd.read_sql(text("SELECT * FROM gem_backtest_history ORDER BY data_zapisu DESC"), conn)
-            if not df_history.empty:
-                fmt = {"format": "%.2f"}
-                column_config = {
-                    "kwota_doplat": st.column_config.NumberColumn(**fmt),
-                    "zysk_strata": st.column_config.NumberColumn(**fmt),
-                    "roe": st.column_config.NumberColumn(**fmt),
-                    "cagr": st.column_config.NumberColumn(**fmt),
-                    "maximum_dropdown": st.column_config.NumberColumn(**fmt),
-                    "calmar": st.column_config.NumberColumn(**fmt),
-                    "sortino": st.column_config.NumberColumn(**fmt),
-                    "sharpe": st.column_config.NumberColumn(**fmt),
-                    "liczba_tranzakcji": st.column_config.NumberColumn(format="%.0f"),
-                    "sredni_czas_dlugosci_pozycji": st.column_config.NumberColumn(**fmt),
-                    "win_ratio": st.column_config.NumberColumn(**fmt),
-                    "market_exposure": st.column_config.NumberColumn(**fmt),
-                }
-                st.dataframe(
-                    df_history,
-                    width='stretch',
-                    hide_index=True,
-                    column_config=column_config
-                )
-            else:
-                st.info("Baza archiwum jest pusta.")
-        except Exception:
-            st.info("Tabela archiwum jeszcze nie istnieje. Zapisz pierwszy test.")
+    if df_history is None:
+        st.info("Tabela archiwum jeszcze nie istnieje. Zapisz pierwszy test.")
+    elif not df_history.empty:
+        fmt = {"format": "%.2f"}
+        column_config = {
+            "kwota_doplat": st.column_config.NumberColumn(**fmt),
+            "zysk_strata": st.column_config.NumberColumn(**fmt),
+            "roe": st.column_config.NumberColumn(**fmt),
+            "cagr": st.column_config.NumberColumn(**fmt),
+            "maximum_dropdown": st.column_config.NumberColumn(**fmt),
+            "calmar": st.column_config.NumberColumn(**fmt),
+            "sortino": st.column_config.NumberColumn(**fmt),
+            "sharpe": st.column_config.NumberColumn(**fmt),
+            "liczba_tranzakcji": st.column_config.NumberColumn(format="%.0f"),
+            "sredni_czas_dlugosci_pozycji": st.column_config.NumberColumn(**fmt),
+            "win_ratio": st.column_config.NumberColumn(**fmt),
+            "market_exposure": st.column_config.NumberColumn(**fmt),
+        }
+        st.dataframe(
+            df_history,
+            width='stretch',
+            hide_index=True,
+            column_config=column_config
+        )
+    else:
+        st.info("Baza archiwum jest pusta.")
 
     st.divider()
 
     # 2. PREZENTACJA WYNIKÓW OSTATNIEGO BACKTESTU
     st.subheader("Wyniki Ostatniego Backtestu")
-
-    with engine.connect() as conn:
-        df_stats = pd.read_sql(text('SELECT * FROM gem_zestawienie_dni_rebalancu ORDER BY dzien_miesiaca ASC'), conn)
-        df_equity = pd.read_sql(text('SELECT data, wartosc_portfela FROM gem_daily_portfolio_value ORDER BY data ASC'), conn)
-        df_logs = pd.read_sql(text('SELECT * FROM gem_change_logs ORDER BY data_zakupu DESC'), conn)
 
     if not df_stats.empty and not df_equity.empty:
         st.markdown("**Statystyki Strategii (gem_zestawienie_dni_rebalancu)**")

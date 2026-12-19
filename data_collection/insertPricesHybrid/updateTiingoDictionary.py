@@ -34,13 +34,13 @@ def fetch_and_update_dictionary(engine):
         print(Fore.CYAN + f"📊 Przetworzono {len(dict_df)} unikalnych tickerów z Tiingo." + Style.RESET_ALL)
 
         with engine.begin() as conn:
-            print(Fore.YELLOW + "🔥 Kompletne czyszczenie słownika (Reset ID)..." + Style.RESET_ALL)
+            print(Fore.YELLOW + "Kompletne czyszczenie słownika (Reset ID)..." + Style.RESET_ALL)
             conn.execute(text("TRUNCATE TABLE prices_tiingo_dictionary RESTART IDENTITY"))
 
-            print(Fore.YELLOW + "💾 Zapisywanie nowej listy do bazy danych..." + Style.RESET_ALL)
+            print(Fore.YELLOW + "Zapisywanie nowej listy do bazy danych..." + Style.RESET_ALL)
             dict_df.to_sql('prices_tiingo_dictionary', con=conn, if_exists='append', index=False, method='multi', chunksize=5000)
 
-        print(Fore.GREEN + "🎯 Słownik Tiingo zaktualizowany pomyślnie!" + Style.RESET_ALL)
+        print(Fore.GREEN + "Słownik Tiingo zaktualizowany pomyślnie!" + Style.RESET_ALL)
         dbs.log_universal(engine, "Słownik Tiingo zaktualizowany pomyślnie", "Success")
         return True
 

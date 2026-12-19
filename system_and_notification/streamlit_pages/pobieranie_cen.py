@@ -8,8 +8,6 @@ from data_collection.insertPricesHybrid import engine as abc
 from system_and_notification import db_connection_configuration as dbcc
 from sqlalchemy import text
 
-# 1. Ustawienia strony - TYLKO RAZ NA SAMEJ GÓRZE!
-st.set_page_config(layout="wide", page_title="YFinance Admin Panel")
 
 # --- KONFIGURACJA ŚCIEŻEK ---
 SCRIPT_FOLDER = Path(abc.__file__).resolve().parent
@@ -20,6 +18,7 @@ CONFIG_ALL_PATH = SCRIPT_FOLDER / "cfg" / "config_automatic.py"
 st.title("Zarządzanie Pobieraniem")
 
 
+@st.cache_data(ttl=30)
 def get_last_update_info():
     engine = dbcc.get_engine()
     try:
@@ -32,11 +31,12 @@ def get_last_update_info():
         """)
         with engine.connect() as conn:
             result = conn.execute(query).fetchone()
-            return result if result else None
+            return tuple(result) if result else None
     except:
         return None
     finally:
         engine.dispose()
+
 
 
 # Wyciągamy dane o ostatniej aktualizacji
@@ -78,21 +78,23 @@ with col_right:
                                            key="cfg_auto_edit")
 
         btn_col_save, btn_col_run = st.columns([1, 1])
+        saved_auto = False
 
         with btn_col_save:
-            if st.button("💾 Zapisz zmiany w Auto", width='stretch'):
+            if st.button("Zapisz zmiany w Auto", width='stretch'):
                 with open(CONFIG_ALL_PATH, "w", encoding="utf-8") as f:
                     f.write(updated_auto_config)
-                st.session_state.show_save_msg = True
-                st.rerun()
+                saved_auto = True
 
         with btn_col_run:
-            if st.button("🚀 Uruchom Pełną (All)", width='stretch'):
+            if st.button("Uruchom Pełną (All)", width='stretch'):
                 with open(CONFIG_ALL_PATH, "w", encoding="utf-8") as f:
                     f.write(updated_auto_config)
                 st.session_state.run_type = "PROD"
 
         status_area = st.empty()
+        if saved_auto:
+            status_area.success("Zmiany w Config Automatic zostały zapisane pomyślnie!")
 
 st.write("")
 with st.expander("REBUILD BAZY", expanded=False):
@@ -107,15 +109,11 @@ st.subheader("Podgląd Terminala")
 terminal_placeholder = st.empty()
 
 # --- LOGIKA URUCHAMIANIA ---
-if "show_save_msg" in st.session_state and st.session_state.show_save_msg:
-    status_area.success("💾 Zmiany w Config Automatic zostały zapisane pomyślnie!")
-    del st.session_state.show_save_msg  # Usuwamy, żeby nie wisiało przy następnych akcjach
 
 if "run_type" in st.session_state and st.session_state.run_type:
     run_mode = st.session_state.run_type
     # Czyścimy flagę, żeby nie zapętlić skryptu przy odświeżeniu strony
     st.session_state.run_type = None
-
 
     # Terminal i przechwytywanie wyjścia w czasie rzeczywistym
     class TerminalBuf(io.StringIO):

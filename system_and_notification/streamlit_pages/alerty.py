@@ -4,30 +4,17 @@ import numpy as np
 from sqlalchemy import inspect, text
 import time
 
+
 def setup_page():
-    st.set_page_config(layout="wide", page_title="GEM Database Validator")
-    st.title("🚨 GEM - Skaner Anomalii w Bazie Danych")
+    st.title("GEM - Skaner Anomalii w Bazie Danych")
     st.markdown("""
     Narzędzie do wykrywania wartości `NULL`, `NaN` oraz `Infinity` we wszystkich tabelach. 
     **Uwaga:** Skanowanie dużych tabel obciąża pamięć RAM.
     """)
     st.divider()
 
-def get_database_tables(engine):
-    """
-    Pobiera listę wszystkich tabel z podłączonej bazy danych.
-    Zwraca listę stringów.
-    """
-    try:
-        inspector = inspect(engine)
-        tables = inspector.get_table_names()
-        return tables
-    except Exception as e:
-        st.error(f"Błąd podczas odczytu struktury bazy danych: {e}")
-        return []
 
-
-def analyze_table_for_anomalies(engine, object_name, is_view=False):
+def analyze_table_for_anomalies(engine, object_name, is_view=False, inspector=None):
     """
     Zaawansowany skaner anomalii. Wyłapuje:
     NaN, NULL, Inf, -Inf, puste stringi, białe znaki oraz tekstowe fake-nulle.
@@ -41,7 +28,8 @@ def analyze_table_for_anomalies(engine, object_name, is_view=False):
         if df.empty:
             return {"status": "empty"}
 
-        inspector = inspect(engine)
+        if inspector is None:
+            inspector = inspect(engine)
         id_col = find_id_column(inspector, object_name, df, is_view)
 
         anomalies = []
@@ -125,6 +113,7 @@ def find_id_column(inspector, table_name, df, is_view=False):
 
     return None  # Brak wyraźnego ID
 
+
 def get_database_objects(engine):
     """
     Pobiera listę tabel oraz widoków z bazy danych.
@@ -171,6 +160,7 @@ def render_scanner_ui(engine):
 
         results_container = st.container()
         clean_objects = []
+        inspector = inspect(engine)
 
         # Łączymy tabele i widoki w jedną listę z flagami (nazwa, czy_to_widok)
         scan_list = [(t, False) for t in tables] + [(v, True) for v in views]
@@ -179,7 +169,7 @@ def render_scanner_ui(engine):
             obj_type = "Widok" if is_view else "Tabela"
             status_text.text(f"Skanowanie {obj_type.lower()}: {obj_name} ({i + 1}/{total_objects})...")
 
-            result = analyze_table_for_anomalies(engine, obj_name, is_view=is_view)
+            result = analyze_table_for_anomalies(engine, obj_name, is_view=is_view, inspector=inspector)
 
             with results_container:
                 if result["status"] == "anomalies":
